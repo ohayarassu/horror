@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
+    />
+    <meta name="theme-color" content="#070808" />
+    <title>DARK ROOM — Кооперативный хоррор</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/socket.io/socket.io.js" defer></script>
+    <script type="module" src="/client.js"></script>
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <div id="cover"></div>
+    <div id="dust"></div>
+    <header>
+      <div id="status">Соединение</div>
+      <div class="tools">
+        <button id="sound" data-icon="sound" aria-label="Звук"></button>
+        <button id="settings" data-icon="gear" aria-label="Настройки"></button>
+      </div>
+    </header>
+    <main>
+      <section id="home">
+        <div class="eyebrow">Кооперативный хоррор</div>
+        <h1>DARK ROOM</h1>
+        <div class="stack">
+          <button class="primary" data-icon="plus" data-page="create">Создать комнату</button>
+          <button data-icon="enter" data-page="join">Войти по коду</button>
+          <button class="plain" data-icon="help" data-page="help">Как играть</button>
+        </div>
+      </section>
+      <section id="create" hidden>
+        <h2>Создать комнату</h2>
+        <form>
+          <label
+            >Ваше имя<input maxlength="16" name="name" placeholder="Игрок 1" autocomplete="off"
+          /></label>
+          <button class="primary" data-icon="plus">Создать</button>
+        </form>
+        <button class="plain" data-icon="back" data-page="home">Назад</button>
+      </section>
+      <section id="join" hidden>
+        <h2>Войти в комнату</h2>
+        <form>
+          <label
+            >Ваше имя<input name="name" maxlength="16" placeholder="Игрок" autocomplete="off"
+          /></label>
+          <label
+            >Код комнаты<input
+              name="code"
+              id="code"
+              maxlength="5"
+              placeholder="XXXXX"
+              required
+              minlength="5"
+              autocomplete="off"
+          /></label>
+          <button class="primary" data-icon="enter">Войти</button>
+        </form>
+        <button class="plain" data-icon="back" data-page="home">Назад</button>
+      </section>
+      <section id="lobby" hidden>
+        <div class="eyebrow">Код комнаты</div>
+        <h2 id="room"></h2>
+        <button class="plain" id="share" data-icon="copy">Скопировать ссылку</button>
+        <div id="list"></div>
+        <button class="primary start" data-icon="play">Начать игру</button>
+        <button class="plain leave" data-icon="back">Покинуть комнату</button>
+      </section>
+      <section id="result" hidden>
+        <div class="eyebrow">Раунд окончен</div>
+        <h2 id="outcome"></h2>
+        <p id="score"></p>
+        <button class="primary start" data-icon="again">Играть снова</button>
+        <button class="plain leave" data-icon="back">В меню</button>
+      </section>
+      <section id="help" hidden>
+        <h2>Как играть</h2>
+        <p>
+          Найдите пять светящихся предохранителей на столах и ящиках. Вернитесь к двери с надписью
+          «ВЫХОД» и откройте её для всей команды.
+        </p>
+        <p>
+          Существо слышит бег и видит свет. Закрывайте двери, чтобы выиграть время. Поднимайте пойманных
+          союзников. Если пойманы все, раунд окончен.
+        </p>
+        <p>
+          Слева — джойстик, справа — обзор. Удерживайте бег. Нажмите ладонь рядом с предметом, дверью или
+          союзником.
+        </p>
+        <p>ПК · WASD, мышь, Shift, F — свет, E — действие.</p>
+        <button class="plain" data-icon="back" data-page="home">Назад</button>
+      </section>
+      <section id="options" hidden>
+        <h2>Настройки</h2>
+        <label
+          >Чувствительность<input type="range" min="0.3" max="2" step="0.1" value="1" id="sense"
+        /></label>
+        <label>Громкость<input type="range" min="0" max="100" value="60" id="volume" /></label>
+        <label
+          >Графика<select id="quality">
+            <option value="auto">Автоматически</option>
+            <option value="low">Экономная</option>
+            <option value="high">Высокая</option>
+          </select></label
+        >
+        <button class="plain" id="back" data-icon="back">Назад</button>
+        <button class="plain leave" id="quit" data-icon="enter">Выйти из игры</button>
+      </section>
+    </main>
+    <footer><span data-icon="phones">Рекомендуем играть в наушниках</span><small>V.1.0.0</small></footer>
+    <div id="hud" hidden>
+      <div id="stats">
+        <span data-icon="bolt" id="count"></span><span id="team" data-icon="users"></span>
+      </div>
+      <div id="reticle"></div>
+      <div id="prompt"></div>
+      <div id="touch">
+        <div id="pad"><b></b></div>
+        <button id="light" data-icon="light" aria-label="Фонарик"></button>
+        <button id="use" data-icon="hand" aria-label="Действие"></button>
+        <button id="run" data-icon="run" aria-label="Бег"></button>
+      </div>
+    </div>
+    <div id="notice" role="status"></div>
+  </body>
+</html>
