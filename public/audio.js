@@ -32,7 +32,7 @@ export function unlock(v) {
 export function ambience(play) {
   if (ctx) drone.gain.setTargetAtTime(play ? 0.035 : 0, ctx.currentTime, 0.3)
 }
-function tone(hz, to, duration, level, noise = false, delay = 0, attack = 0.012) {
+function tone(hz, to, duration, level, noise = false, delay = 0, attack = 0.012, pan = 0) {
   const t = ctx.currentTime + delay,
     g = ctx.createGain(),
     o = noise ? ctx.createBufferSource() : ctx.createOscillator()
@@ -50,16 +50,29 @@ function tone(hz, to, duration, level, noise = false, delay = 0, attack = 0.012)
   }
   freq.setValueAtTime(hz, t)
   freq.exponentialRampToValueAtTime(to, t + duration)
-  g.connect(bus)
+  if (pan && ctx.createStereoPanner) {
+    const stereo = ctx.createStereoPanner()
+    stereo.pan.value = pan
+    g.connect(stereo).connect(bus)
+  } else g.connect(bus)
   g.gain.setValueAtTime(0.0001, t)
   g.gain.linearRampToValueAtTime(level, t + attack)
   g.gain.exponentialRampToValueAtTime(0.0001, t + duration)
   o.start(t)
   o.stop(t + duration)
 }
+export function footfall(distance, pan, hidden) {
+  if (!ctx) return
+  const gain = 0.34 * (1 - distance / 8) ** 1.5
+  tone(88, 31, 0.46, gain, false, 0, 0.02, pan)
+  tone(hidden ? 280 : 610, 118, 0.37, gain * 0.89, true, 0.045, 0.02, pan)
+}
 export function effect(kind) {
   if (!ctx) return
-  if (kind === 'take' || kind === 'revive') {
+  if (['table', 'emerge', 'cabinet'].includes(kind)) {
+    tone(740, 180, 0.7, 0.14, true)
+    tone(166, 60, 0.32, 0.13, false, 0.17)
+  } else if (kind === 'take' || kind === 'revive') {
     tone(620, 880, 0.4, 0.18)
     tone(1320, 1280, 0.6, 0.1, false, 0.1)
   } else if (kind === 'open' || kind === 'close') {

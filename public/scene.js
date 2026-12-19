@@ -1,5 +1,6 @@
 import * as T from '/three/three.module.min.js'
-import { walls, doors, furniture, dist } from './world.js'
+import { creature } from './creature.js'
+import { walls, doors, furniture, shelters, dist } from './world.js'
 import { $ } from './ui.js'
 
 function paint(fn, n = 512) {
@@ -98,8 +99,7 @@ export function makeWorld() {
     cloth = mat(0x823b35, plaster.map),
     white = mat(0xeee8cb, plaster.map),
     dark = mat(0x553528, wood.map)
-  const red = basic(0xff3026),
-    ice = basic(0xbfe5ff),
+  const ice = basic(0xbfe5ff),
     gold = basic(0xffd065)
   const boxGeo = new T.BoxGeometry(),
     sphere = new T.SphereGeometry(1, 10, 8)
@@ -251,11 +251,17 @@ export function makeWorld() {
       piece(wood, 0, h / 2, 0, w, h, d)
       for (const a of [-0.26, 0.26]) piece(dark, a, h / 2, 0, 0.065, h + 0.025, d + 0.035)
     } else if (type === 'cabinet') {
-      piece(dark, 0, h / 2, 0, w, h, d)
+      // A hollow shell and real gaps in the slats leave a narrow view of the room.
+      piece(dark, 0, h / 2, -d / 2, w, h, 0.055)
       for (const a of [-1, 1]) {
-        piece(wood, a * 0.35, h / 2, d / 2, 0.67, h - 0.14, 0.065)
+        piece(dark, a * (w / 2 - 0.03), h / 2, 0, 0.06, h, d)
+        piece(dark, 0, h / 2 + a * (h / 2 - 0.035), 0, w, 0.07, d)
+        piece(wood, a * 0.335, 0.676, d / 2, 0.661, 1.226, 0.054)
+        piece(wood, a * 0.335, 2.053, d / 2, 0.661, 0.405, 0.054)
+        piece(wood, a * 0.591, 1.57, d / 2, 0.15, 0.57, 0.054)
         piece(brass, a * 0.08, 1.09, d / 2 + 0.065, 0.04, 0.22, 0.05)
       }
+      for (let i = 0; i < 5; i++) piece(dark, 0, 1.29 + i * 0.14, d / 2, 1.04, 0.053, 0.064)
       piece(wood, 0.12, h + 0.18, 0.05, 0.69, 0.36, 0.53)
     } else if (type === 'bath') {
       piece(white, 0, h / 2, 0, w, h, d)
@@ -329,40 +335,43 @@ export function makeWorld() {
     halo(obj, 0, 0, 0, 1.3, 0xffa419, 0.85)
     return obj
   })
-  function actor(enemy) {
+  function actor() {
     const root = group(scene, 0, 0, 0),
       body = group(root, 0, 0, 0)
-    const skin = enemy ? mat(0x161317, plaster.map) : mat(0x466176)
-    const head = group(body, 0, enemy ? 2.16 : 1.55, -0.07),
+    const skin = mat(0x466176)
+    const head = group(body, 0, 1.55, -0.07),
       legs = [],
       arms = []
     ball(head, skin, 0, 0, 0, 0.147, 0.207, 0.17)
-    if (!enemy) {
-      box(head, black, 0, 0, -0.116, 0.28, 0.13, 0.11)
-      box(head, ice, 0, 0.082, -0.16, 0.09, 0.04, 0.05)
-      box(body, dark, 0, 1.15, 0.18, 0.38, 0.48, 0.21)
-      box(body, brass, 0, 1.28, 0.29, 0.28, 0.035, 0.02)
-    }
-    ball(body, skin, 0, enemy ? 1.55 : 1.11, 0, 0.25, enemy ? 0.57 : 0.39, 0.17)
+    box(head, black, 0, 0, -0.116, 0.28, 0.13, 0.11)
+    box(head, ice, 0, 0.082, -0.16, 0.09, 0.04, 0.05)
+    box(body, dark, 0, 1.15, 0.18, 0.38, 0.48, 0.21)
+    box(body, brass, 0, 1.28, 0.29, 0.28, 0.035, 0.02)
+    ball(body, skin, 0, 1.11, 0, 0.25, 0.39, 0.17)
     for (const a of [-1, 1]) {
-      const leg = group(body, 0.115 * a, enemy ? 1.2 : 0.88, 0),
-        arm = group(body, 0.24 * a, enemy ? 1.91 : 1.37, 0)
+      const leg = group(body, 0.115 * a, 0.88, 0),
+        arm = group(body, 0.24 * a, 1.37, 0)
       legs.push(leg)
       arms.push(arm)
-      ball(leg, black, 0, enemy ? -0.56 : -0.42, 0, 0.094, enemy ? 0.62 : 0.46, 0.108)
-      ball(arm, skin, 0, enemy ? -0.68 : -0.35, 0, 0.073, enemy ? 0.73 : 0.38, 0.085)
-      if (enemy) {
-        arm.rotation.z = a * 0.11
-        ball(head, red, 0.062 * a, 0.005, -0.153, 0.014, 0.009, 0.012)
-        for (let i = 0; i < 4; i++)
-          ball(arm, skin, 0.03 * i - 0.04, -1.47, -0.02, 0.012, 0.17, 0.017).rotation.x = 0.1 * i
-      }
+      ball(leg, black, 0, -0.42, 0, 0.094, 0.46, 0.108)
+      ball(arm, skin, 0, -0.35, 0, 0.073, 0.38, 0.085)
     }
     body.traverse((o) => {
       if (o.isMesh) o.castShadow = true
     })
     function animate(p, t, dt) {
-      root.visible = !!p
+      const shelter = shelters[p?.hiding]
+      root.visible = !!p && shelter?.type !== 'cabinet'
+      if (shelter) {
+        root.position.set(p.x, 0, p.z)
+        root.rotation.y = 0
+        body.rotation.z = Math.PI / 2
+        body.position.set(0.82, 0.31, 0)
+        head.rotation.x = 0
+        for (const limb of [...legs, ...arms]) limb.rotation.x = 0
+        return
+      }
+      body.position.x = 0
       if (!p) return
       if (Math.hypot(root.position.x - p.x, root.position.z - p.z) > 1.5) root.position.set(p.x, 0, p.z)
       root.position.lerp(new T.Vector3(p.x, 0, p.z), 1 - Math.exp(-dt * 20))
@@ -370,17 +379,17 @@ export function makeWorld() {
       body.rotation.z = p.down ? 1.45 : 0
       body.position.y = p.down ? 0.14 : 0.015 * Math.sin(t * 0.004)
       head.rotation.x = p.pitch || 0
-      head.rotation.z = enemy ? 0.33 + 0.18 * Math.sin(t * 0.003) : 0
+
       legs.forEach((leg, i) => {
-        const swing = enemy || p.moving ? Math.sin(t * (p.run ? 0.014 : 0.009) + i * Math.PI) * 0.38 : 0
+        const swing = p.moving ? Math.sin(t * (p.run ? 0.014 : 0.009) + i * Math.PI) * 0.38 : 0
         leg.rotation.x = swing
         arms[i].rotation.x = -swing * 0.6
       })
     }
     return animate
   }
-  const beast = actor(true),
-    mates = [actor(false), actor(false)]
+  const beast = creature(scene, plaster.map, haloMap),
+    mates = [actor(), actor()]
   const ambient = new T.HemisphereLight(0xb7d9ff, 0x897878, 0.47)
   scene.add(ambient)
   const beams = Array.from({ length: 3 }, (_, i) => {
@@ -417,13 +426,16 @@ export function makeWorld() {
   function resize() {
     const q = $('quality').value
     renderer.shadowMap.enabled = beams[0].castShadow = q === 'high'
-    camera.aspect = innerWidth / innerHeight
+    const width = renderer.domElement.clientWidth,
+      height = renderer.domElement.clientHeight
+    camera.aspect = width / height
     camera.fov = camera.aspect < 1 ? 87 : 72
     camera.updateProjectionMatrix()
     const cap = q === 'low' ? 330000 : q === 'high' ? 2000000 : 850000 * scale
-    const factor = Math.min(devicePixelRatio, Math.sqrt(cap / (innerWidth * innerHeight)))
-    renderer.setSize(Math.round(innerWidth * factor), Math.round(innerHeight * factor), false)
+    const factor = Math.min(devicePixelRatio, Math.sqrt(cap / (width * height)))
+    renderer.setSize(Math.round(width * factor), Math.round(height * factor), false)
   }
+  let lastShelter = null
   function draw(s, p, yaw, pitch, light, t, dt, blackout) {
     if (t - last > 44 && t - last < 180) slow++
     else slow = Math.max(0, slow - 1)
@@ -436,9 +448,12 @@ export function makeWorld() {
     const danger = Math.max(0, 1 - dist(p, s.monster) / 4)
     $('hud').style.boxShadow = 'inset 0 0 18vmin rgba(' + Math.round(155 * danger) + ',0,0,.75)'
     const bob = p.moving ? Math.sin(t * (p.run ? 0.021 : 0.014)) * 0.029 : 0
-    const dest = new T.Vector3(p.x, p.down ? 0.42 : 1.56 + bob, p.z)
-    if (camera.position.distanceTo(dest) > 1.2) camera.position.copy(dest)
+    const shelter = shelters[p.hiding]
+    const dest = new T.Vector3(p.x, shelter?.type === 'table' ? 0.34 : p.down ? 0.42 : 1.56 + bob, p.z)
+    if (shelter?.type === 'cabinet') dest.set(p.x, 1.5, p.z + 0.022)
+    if (lastShelter !== shelter || camera.position.distanceTo(dest) > 1.2) camera.position.copy(dest)
     else camera.position.lerp(dest, 1 - Math.exp(-dt * 24))
+    lastShelter = shelter
     camera.rotation.set(pitch, yaw, p.down ? 0.21 : danger * 0.015 * Math.sin(t * 0.034), 'YXZ')
     const others = s.players.filter((q) => q.online && q.id !== p.id)
     mates.forEach((animate, i) => animate(others[i], t, dt))
@@ -447,7 +462,11 @@ export function makeWorld() {
     beams.forEach((lamp, i) => {
       const q = i ? others[i - 1] : p
       lamp.intensity =
-        q && !q.down && (i ? q.light : light) && (!blackout || Math.sin(t * 0.034) > 0.76)
+        q &&
+        q.hiding == null &&
+        !q.down &&
+        (i ? q.light : light) &&
+        (!blackout || Math.sin(t * 0.034) > 0.76)
           ? i
             ? 7
             : 13

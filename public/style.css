@@ -391,7 +391,7 @@ body:not(.playing) #notice {
   pointer-events: auto;
   position: absolute;
   border-radius: 100%;
-  bottom: max(7vh, env(safe-area-inset-bottom));
+  bottom: max(7vmin, env(safe-area-inset-bottom));
   width: 62px;
   height: 62px;
   background: #15191b88;
@@ -422,7 +422,7 @@ body:not(.playing) #notice {
 }
 #run {
   right: calc(var(--pad) + 13px);
-  bottom: calc(7vh + 94px) !important;
+  bottom: calc(7vmin + 94px) !important;
 }
 #touch button.active {
   background: #f3d68344;
@@ -437,7 +437,7 @@ body:not(.playing) #notice {
     display: block;
   }
 }
-@media (max-aspect-ratio: 1/1) {
+@media (max-aspect-ratio: 1/1) and (pointer: fine) and (hover: hover) {
   #cover {
     background:
       linear-gradient(0deg, #020304 5%, #000b 45%, transparent 74%),
@@ -465,7 +465,9 @@ body:not(.playing) #notice {
     filter: brightness(0.38);
   }
 }
-@media (max-height: 600px) {
+@media (max-height: 600px),
+  (max-width: 600px) and (pointer: coarse),
+  (max-width: 600px) and (hover: none) {
   :root {
     --btn: 44px;
     --edge: 12px;
@@ -481,6 +483,9 @@ body:not(.playing) #notice {
   footer,
   small {
     font-size: 10px;
+  }
+  button {
+    font-size: 16px;
   }
   .stack {
     gap: 9px;
@@ -524,5 +529,64 @@ body:not(.playing) #notice {
   }
   #lobby .eyebrow {
     display: none;
+  }
+}
+.hidden-player :is(#pad, #run, #light, #reticle) {
+  display: none;
+}
+.hidden-player #prompt {
+  top: auto;
+  bottom: 8%;
+  border-color: #88b9b8;
+  background: #071114d9;
+}
+.hidden-player #use.active {
+  background: #153535aa;
+  border-color: #a6e2de;
+}
+
+/* Keep the canvas, interface and hit targets in the same landscape coordinate space on iOS. */
+@media (orientation: portrait) and (pointer: coarse), (orientation: portrait) and (hover: none) {
+  body {
+    position: fixed;
+    top: 0;
+    left: 100%;
+    width: 100vh;
+    width: 100dvh;
+    height: 100vw;
+    transform-origin: 0 0;
+    transform: rotate(90deg);
+    --pad: max(4vh, env(safe-area-inset-top), env(safe-area-inset-bottom), 24px);
+  }
+  main {
+    padding-left: max(8vh, var(--pad));
+  }
+  section:not(#home) {
+    width: min(380px, 52vh);
+    max-height: 72vw;
+  }
+  h1 {
+    font-size: min(11vh, 17vw);
+  }
+  footer {
+    bottom: var(--edge);
+  }
+  .playing header,
+  #stats {
+    top: 12px;
+  }
+  #pad {
+    left: max(7%, var(--pad));
+  }
+}
+@media (max-height: 340px), (max-width: 340px) and (pointer: coarse) {
+  footer {
+    display: none;
+  }
+  .stack {
+    gap: 6px;
+  }
+  #home {
+    margin-top: 24px;
   }
 }

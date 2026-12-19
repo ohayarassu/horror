@@ -1,6 +1,6 @@
 import { $, icon } from './ui.js'
 import * as audio from './audio.js'
-import { dist, action } from './world.js'
+import { dist, action, shelters } from './world.js'
 const socket = io(),
   keys = new Set()
 let session,
@@ -88,6 +88,7 @@ for (const f of document.forms)
     e.preventDefault()
     audio.unlock(level())
     if (!socket.connected) return notice('Нет соединения с сервером')
+    landscape()
     socket.emit('enter', { create: screen === 'create', ...Object.fromEntries(new FormData(f)) })
   }
 const code = new URLSearchParams(location.search).get('room')
@@ -138,6 +139,10 @@ socket.on('effect', (kind, name) => {
   if (msg[kind]) notice(msg[kind])
 })
 const verbs = {
+  cabinet: 'Спрятаться в шкафу',
+  table: 'Спрятаться под столом',
+  occupied: 'Укрытие занято',
+  emerge: 'Вылезти',
   revive: 'Помочь',
   take: 'Взять предохранитель',
   open: 'Открыть дверь',
@@ -146,9 +151,31 @@ const verbs = {
   locked: 'Выход заперт',
 }
 const touch = matchMedia('(pointer:coarse),(hover:none)').matches
+// Android can lock orientation after a user gesture. Other browsers use the rotated layout.
+const rotated = matchMedia(
+  '(orientation: portrait) and (pointer: coarse), (orientation: portrait) and (hover: none)',
+)
+async function landscape() {
+  if (!touch || !window.screen.orientation?.lock) return
+  try {
+    if (!document.fullscreenElement && document.fullscreenEnabled)
+      await document.documentElement.requestFullscreen()
+    await window.screen.orientation.lock('landscape')
+  } catch {
+    // Browser or embed disallows orientation locking.
+  }
+}
+function axes(dx, dy) {
+  return rotated.matches ? [dy, -dx] : [dx, dy]
+}
+rotated.addEventListener('change', () => {
+  reset()
+  world?.resize()
+})
 socket.on('state', (s) => {
   if (!session || session.code !== s.code) return
-  const old = state
+  const old = state,
+    wasHidden = me?.hiding
   state = s
   me = s.players.find((p) => p.id === session.id)
   if (!me) return
@@ -172,17 +199,37 @@ socket.on('state', (s) => {
       notice('Найдите 5 предохранителей' + (touch ? '' : ' · Нажмите на экран для обзора'), 4200)
     }
     if (!s.items.length && old?.items.length) notice('Выход открыт! Вернитесь в начало коридора', 5000)
+    const hidden = me.hiding != null
+    if (wasHidden !== me.hiding) {
+      reset()
+      if (hidden) {
+        yaw = me.yaw
+        pitch = 0
+        light = false
+        notice(shelters[me.hiding].type === 'cabinet' ? 'Вы в шкафу' : 'Вы под столом', 1700)
+      }
+    }
+    $('hud').classList.toggle('hidden-player', hidden)
     const hint = action(me, s)
     $('prompt').textContent = me.down
       ? 'Вас поймали. Ждите помощи'
       : hint
-        ? (touch ? '' : '[E] ') + verbs[hint[0]]
+        ? (touch || hint[0] === 'occupied' ? '' : '[E] ') + verbs[hint[0]]
         : ''
     $('count').lastChild.textContent = 5 - s.items.length + ' / 5'
     $('team').lastChild.textContent =
       s.players.filter((q) => q.online && !q.down).length + ' / ' + s.players.length
-    $('use').classList.toggle('active', !!hint)
-    if (playing && !document.hidden) audio.sounds(me, dist(me, s.monster))
+    $('use').classList.toggle('active', !!hint && hint[0] !== 'occupied')
+    if (playing && !document.hidden) {
+      const d = dist(me, s.monster)
+      audio.sounds(me, d)
+      if (s.monster.step > old?.monster?.step && d < 8) {
+        const pan =
+          ((s.monster.x - me.x) * Math.cos(yaw) - (s.monster.z - me.z) * Math.sin(yaw)) /
+          Math.max(0.01, d)
+        audio.footfall(d, pan, hidden)
+      }
+    }
     return
   }
   const lobby = s.phase === 'lobby'
@@ -218,7 +265,7 @@ function use() {
   if (playing && !me.down) socket.emit('use')
 }
 function flash() {
-  if (playing && !me.down) {
+  if (playing && !me.down && me.hiding == null) {
     light = !light
     audio.effect('click')
   }
@@ -260,8 +307,7 @@ pad.onpointerdown = (e) => {
 pad.onpointermove = (e) => {
   if (stick !== e.pointerId) return
   const r = pad.getBoundingClientRect(),
-    x = e.clientX - r.left - r.width / 2,
-    z = e.clientY - r.top - r.height / 2,
+    [x, z] = axes(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2),
     k = Math.max(40, Math.hypot(x, z))
   jx = x / k
   jz = z / k
@@ -288,7 +334,7 @@ function rotate(x, y, k) {
 }
 canvas.onpointermove = (e) => {
   if (document.pointerLockElement || look?.id !== e.pointerId) return
-  rotate(e.clientX - look.x, e.clientY - look.y, 3.8 / Math.min(innerHeight, innerWidth))
+  rotate(...axes(e.clientX - look.x, e.clientY - look.y), 3.8 / Math.min(innerHeight, innerWidth))
   look.x = e.clientX
   look.y = e.clientY
 }
@@ -321,6 +367,10 @@ function frame(t) {
   const dt = Math.min(0.12, (t - last) / 1000)
   last = t
   rotate(key('ArrowRight') - key('ArrowLeft'), key('ArrowDown') - key('ArrowUp'), dt * 2)
+  if (me.hiding != null && shelters[me.hiding].type === 'cabinet') {
+    yaw = Math.min(Math.PI + 0.83, Math.max(Math.PI - 0.83, yaw))
+    pitch = Math.max(-0.49, Math.min(0.49, pitch))
+  }
   $('light').classList.toggle('active', light && !me.down)
   world.draw(state, me, yaw, pitch, light, t, dt, blackout > t)
 }

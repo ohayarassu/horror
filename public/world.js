@@ -30,6 +30,7 @@ for (const s of [-1, 1]) {
     else put(z === 0 || (z === 6 && s > 0) ? 'sofa' : 'bed', 6.98, 0.86, 1.55, 2.5, 0.52)
   }
 }
+export const shelters = ['cabinet', 'table'].flatMap((type) => furniture.filter((o) => o.type === type))
 export const obstacles = [...walls, ...furniture]
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 export const hits = (x, z, o, r = 0.25) =>
@@ -52,12 +53,23 @@ export function visible(a, b, open) {
 }
 export function action(p, s) {
   if (p.down) return
+  if (p.hiding != null) return ['emerge', p.hiding]
   const near = (o) => dist(p, o) < 1.65 && visible(p, o, s.open)
   const mate = s.players.find((q) => q.online && q.down && near(q))
   if (mate) return ['revive', mate.id]
   const item = s.items.findIndex(near)
   if (item >= 0) return ['take', item]
   if (dist(p, exit) < 1.5) return [s.items.length ? 'locked' : 'escape']
+  const spot = shelters.findIndex((o) => {
+    // Limit cabinet access to the front, and keep entrances clear of swinging doors.
+    if (o.type === 'cabinet')
+      return Math.abs(p.x - o.x) < 0.85 && p.z > o.z && p.z - o.z < 1.38 && Math.abs(p.x) > 1.96
+    return hits(p.x, p.z, o, 0.72) && Math.abs(p.x) > 2.35 && visible(p, o, s.open)
+  })
+  if (spot >= 0) {
+    if (s.players.some((q) => q.hiding === spot)) return ['occupied', spot]
+    return [shelters[spot].type, spot]
+  }
   const door = doors.findIndex((d) => dist(p, d) < 1.45)
   if (door >= 0) return [s.open[door] ? 'close' : 'open', door]
 }

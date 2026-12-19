@@ -1,4 +1,4 @@
-import { blocked, dist, doors, hits, sites, visible, action, move } from './public/world.js'
+import { blocked, dist, doors, hits, sites, shelters, visible, action, move } from './public/world.js'
 
 // Static navigation grid. The creature can force doors, but cannot cross furniture.
 const free = doors.map(() => true),
@@ -60,6 +60,7 @@ export class Round {
         pitch: 0,
         light: true,
         down: false,
+        hiding: null,
         moving: false,
         run: false,
       }),
@@ -69,7 +70,7 @@ export class Round {
       items,
       phase: 'play',
       open: [false, true, false, true, false, false],
-      monster: { x: 0, z: -8, yaw: Math.PI },
+      monster: { x: 0, z: -8, yaw: Math.PI, step: 0 },
       time: 0,
     }
     this.notify = notify
@@ -79,13 +80,34 @@ export class Round {
     this.index = 0
     this.route = []
     this.next = 0
+    this.stride = 0
     this.safe = new Map()
+    this.entries = new Map()
   }
   use(p) {
     const s = this.state
     if (s.phase !== 'play') return
     const [kind, i] = action(p, s) || []
-    if (kind === 'take') s.items.splice(i, 1)
+    if (kind === 'cabinet' || kind === 'table') {
+      const spot = shelters[i]
+      this.entries.set(p.id, { x: p.x, z: p.z })
+      // Face out of the cabinet or towards the side used to crawl under the table.
+      p.yaw = kind === 'cabinet' ? Math.PI : Math.atan2(spot.x - p.x, spot.z - p.z)
+      Object.assign(p, {
+        x: spot.x,
+        z: spot.z,
+        hiding: i,
+        pitch: 0,
+        moving: false,
+        run: false,
+        light: false,
+      })
+      this.inputs.delete(p.id)
+    } else if (kind === 'emerge') {
+      Object.assign(p, this.entries.get(p.id), { hiding: null })
+      this.entries.delete(p.id)
+      this.inputs.delete(p.id)
+    } else if (kind === 'take') s.items.splice(i, 1)
     else if (kind === 'revive') {
       s.players.find((q) => q.id === i).down = false
       this.safe.set(i, s.time + 4)
@@ -113,6 +135,7 @@ export class Round {
       if (!u || s.time - u.time > 0.35) continue
       p.yaw = u.yaw
       p.pitch = u.pitch
+      if (p.hiding != null) continue
       p.light = u.light
       p.run = u.run
       const x = p.x,
@@ -126,7 +149,7 @@ export class Round {
     }
     if (s.time < this.wake) return
     const prey = alive
-      .filter((p) => !(this.safe.get(p.id) > s.time))
+      .filter((p) => p.hiding == null && !(this.safe.get(p.id) > s.time))
       .sort((a, b) => dist(a, m) - dist(b, m))
     if (s.time >= this.next) {
       this.next = s.time + 0.35
@@ -151,6 +174,11 @@ export class Round {
       m.yaw = Math.atan2(m.x - point.x, m.z - point.z)
       m.x -= Math.sin(m.yaw) * step
       m.z -= Math.cos(m.yaw) * step
+      this.stride += step
+      if (this.stride >= (m.hunting ? 0.79 : 0.61)) {
+        this.stride = 0
+        m.step++
+      }
       if (step === d) this.route.shift()
       doors.forEach((o, i) => {
         if (!s.open[i] && hits(m.x, m.z, o, 0.25)) {
